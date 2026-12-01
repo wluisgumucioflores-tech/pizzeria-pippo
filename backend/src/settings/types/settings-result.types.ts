@@ -16,6 +16,7 @@ export interface SettingsResult {
   kitchen_color_fresh: string;
   kitchen_color_warning: string;
   kitchen_color_late: string;
+  kitchen_auto_expire_enabled: boolean;
   printer_paper_width: number;
   printer_business_name: string;
   use_stock: boolean;

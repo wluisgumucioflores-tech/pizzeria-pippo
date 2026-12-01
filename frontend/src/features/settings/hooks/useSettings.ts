@@ -24,6 +24,7 @@ export function useSettings() {
     kitchen_color_fresh: "#16a34a",
     kitchen_color_warning: "#d97706",
     kitchen_color_late: "#dc2626",
+    kitchen_auto_expire_enabled: true,
     printer_paper_width: 58,
     printer_business_name: "GU PIZZA",
     use_stock: true,

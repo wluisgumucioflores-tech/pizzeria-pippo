@@ -928,7 +928,11 @@
       "previewWarning": "Warning",
       "previewLate": "Delayed",
       "previewOrderNumber": "ORDER #{number}",
-      "saveButton": "Save configuration"
+      "saveButton": "Save configuration",
+      "autoExpireLabel": "Close tickets from previous days",
+      "autoExpireExtra": "A ticket left pending from a previous day is closed automatically and stops showing in Kitchen. Checked hourly.",
+      "autoExpireOn": "Enabled",
+      "autoExpireOff": "Disabled"
     },
     "stock": {
       "title": "Inventory control",

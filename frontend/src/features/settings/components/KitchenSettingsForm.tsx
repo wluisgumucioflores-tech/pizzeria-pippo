@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useSettings } from "@/features/settings/hooks/useSettings";
 import { useCategoryOptions } from "@/features/categories/hooks/useCategoryOptions";
 import { getReadableTextColor } from "@/features/kitchen/constants/kitchen-stage.constants";
+import { KitchenAutoExpireField } from "./KitchenAutoExpireField";
 
 const { Title, Text } = Typography;
 
@@ -90,6 +91,11 @@ export function KitchenSettingsForm() {
                 style={{ width: "100%" }}
               />
             </Form.Item>
+
+            <KitchenAutoExpireField
+              enabled={settings.kitchen_auto_expire_enabled}
+              onChange={(val) => handleChange("kitchen_auto_expire_enabled", val)}
+            />
           </Col>
 
           <Col xs={24} md={12}>

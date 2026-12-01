@@ -68,6 +68,10 @@ export class UpdateSettingsDto {
   kitchen_visible_category_ids?: string[];
 
   @IsOptional()
+  @IsBoolean()
+  kitchen_auto_expire_enabled?: boolean;
+
+  @IsOptional()
   @IsString()
   @Matches(HEX_COLOR, { message: 'kitchen_color_fresh debe ser un color hex (#rrggbb)' })
   kitchen_color_fresh?: string;

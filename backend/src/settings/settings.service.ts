@@ -35,6 +35,7 @@ const SETTINGS_KEYS = [
   'kitchen_color_fresh',
   'kitchen_color_warning',
   'kitchen_color_late',
+  'kitchen_auto_expire_enabled',
   'printer_paper_width',
   'printer_business_name',
   'use_stock',
@@ -143,6 +144,11 @@ const KITCHEN_STAGE_DEFAULTS = {
   kitchen_color_fresh: '#16a34a',
   kitchen_color_warning: '#d97706',
   kitchen_color_late: '#dc2626',
+  // Stale kitchen tickets nobody ever marked ready pile up on the screen
+  // forever (getPendingKitchenOrders has no time bound). On by default: a
+  // ticket from a previous day is never still being cooked. A business that
+  // serves past midnight may want this off — see expireStaleKitchenOrders.
+  kitchen_auto_expire_enabled: true,
 };
 
 @Injectable()
@@ -215,6 +221,8 @@ export class SettingsService {
       kitchen_color_late:
         config.get('kitchen_color_late') ??
         KITCHEN_STAGE_DEFAULTS.kitchen_color_late,
+      kitchen_auto_expire_enabled:
+        config.get('kitchen_auto_expire_enabled') !== 'false',
       printer_paper_width: parseInt(
         config.get('printer_paper_width') ?? '58',
         10,
@@ -348,6 +356,13 @@ export class SettingsService {
       [
         'kitchen_visible_category_ids',
         JSON.stringify(dto.kitchen_visible_category_ids ?? []),
+      ],
+      [
+        'kitchen_auto_expire_enabled',
+        String(
+          dto.kitchen_auto_expire_enabled ??
+            KITCHEN_STAGE_DEFAULTS.kitchen_auto_expire_enabled,
+        ),
       ],
       ['printer_paper_width', String(paperWidth)],
       [
@@ -600,6 +615,19 @@ export class SettingsService {
         KITCHEN_STAGE_DEFAULTS.kitchen_color_late,
       kitchen_visible_category_ids: kitchenVisibleCategoryIds,
     };
+  }
+
+  // Para el cron de OrdersService: devuelve los negocios que apagaron el
+  // vencimiento automático de tickets de cocina. Se consulta al revés (quién
+  // lo desactivó) porque el default es activado y la mayoría no tendrá fila
+  // guardada — así es una sola query para todos los negocios en vez de una
+  // por negocio.
+  async getBusinessIdsWithKitchenAutoExpireDisabled(): Promise<Set<string>> {
+    const rows = await this.prisma.appSetting.findMany({
+      where: { key: 'kitchen_auto_expire_enabled', value: 'false' },
+      select: { businessId: true },
+    });
+    return new Set(rows.map((r) => r.businessId));
   }
 
   // Usado tanto por el POS/Mesero (catálogo — ver si bloquear productos sin

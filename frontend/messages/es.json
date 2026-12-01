@@ -928,7 +928,11 @@
       "previewWarning": "Aviso",
       "previewLate": "Demorado",
       "previewOrderNumber": "ORDEN #{number}",
-      "saveButton": "Guardar configuración"
+      "saveButton": "Guardar configuración",
+      "autoExpireLabel": "Cerrar tickets de días anteriores",
+      "autoExpireExtra": "Un ticket que quedó pendiente de un día anterior se cierra automáticamente y deja de aparecer en Cocina. Se revisa cada hora.",
+      "autoExpireOn": "Activado",
+      "autoExpireOff": "Desactivado"
     },
     "stock": {
       "title": "Control de inventario",
