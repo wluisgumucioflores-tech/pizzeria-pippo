@@ -49,3 +49,34 @@ html, body {
   0% { transform: translateX(0); }
   100% { transform: translateX(-100%); }
 }
+
+/* Reports date filter (ReportFilters) on phones. antd's RangePicker popup
+   lays TWO month panels side by side and sets an inline min-width on
+   .ant-picker-range-wrapper to match (~600px). On a ~370px viewport antd can
+   only honour that by shifting the popup sideways, so the calendar lands half
+   off-screen — the "rango de fechas desviado".
+   Showing a single panel is antd's own mobile recipe: it fits the width
+   without clipping and, unlike stacking the two panels vertically, it does
+   not overflow the viewport height either. The user navigates months with the
+   panel's own arrows, and the preset buttons above the picker still cover the
+   common ranges.
+   Scoped to .reports-range-popup (set via classNames.popup.root) so every
+   other picker in the admin keeps the default two-up layout. Gated purely by
+   the media query — matching antd's md breakpoint — so an orientation change
+   can't leave the JS and the CSS disagreeing. */
+@media (max-width: 767.98px) {
+  .reports-range-popup {
+    max-width: calc(100vw - 16px);
+  }
+  .reports-range-popup .ant-picker-range-wrapper {
+    min-width: 0 !important;
+  }
+  /* Second month panel only — a no-op if antd ever renders just one. */
+  .reports-range-popup .ant-picker-panels > *:nth-child(2) {
+    display: none;
+  }
+  .reports-range-popup .ant-picker-panel-container,
+  .reports-range-popup .ant-picker-footer {
+    width: auto !important;
+  }
+}

@@ -93,6 +93,8 @@ function ReportFiltersComponent({
           onChange={handleRangeChange}
           format="DD/MM/YYYY"
           size="small"
+          // Single-panel popup on phones — see .reports-range-popup in globals.css.
+          classNames={{ popup: { root: "reports-range-popup" } }}
           style={isMobile ? { width: "100%" } : undefined}
         />
 
