@@ -166,6 +166,13 @@
       "addVariant": "Add variant",
       "noVariantTypes": "No variant types configured. Create one first in Variant types.",
       "branchPricesCollapse": "Prices by branch ({count})",
+      "zeroPrice": {
+        "title": "Some prices are Bs 0",
+        "intro": "These will be saved at Bs 0 and charged for free in the POS:",
+        "footer": "If that was not intended, cancel and review the prices by branch.",
+        "ok": "Save anyway",
+        "cancel": "Review prices"
+      },
       "recipeNoIngredients": "No ingredients yet",
       "addIngredientPlaceholder": "Add ingredient...",
       "searching": "Searching...",

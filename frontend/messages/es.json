@@ -166,6 +166,13 @@
       "addVariant": "Agregar variante",
       "noVariantTypes": "No hay tipos de variante configurados. Creá uno primero en Tipos de variante.",
       "branchPricesCollapse": "Precios por sucursal ({count})",
+      "zeroPrice": {
+        "title": "Hay precios en Bs 0",
+        "intro": "Estos quedarán en Bs 0 y se cobrarán gratis en el POS:",
+        "footer": "Si no era tu intención, cancelá y revisá los precios por sucursal.",
+        "ok": "Guardar igual",
+        "cancel": "Revisar precios"
+      },
       "recipeNoIngredients": "Sin ingredientes aún",
       "addIngredientPlaceholder": "Agregar insumo...",
       "searching": "Buscando...",

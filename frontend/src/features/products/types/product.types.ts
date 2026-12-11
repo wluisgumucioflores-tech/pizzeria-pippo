@@ -25,6 +25,10 @@ export interface BranchPrice {
 }
 
 export interface Variant {
+  // Only set for variants already stored in the DB — the backend uses it to
+  // rename them in place instead of creating a new row. Undefined for the
+  // ones just added in the form.
+  id?: string;
   name: string;
   base_price: number;
   branch_prices: BranchPrice[];

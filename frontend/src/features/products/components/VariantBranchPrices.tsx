@@ -47,7 +47,7 @@ export function VariantBranchPrices({ branches, basePrice, branchPrices, onChang
                       prefix="Bs"
                       size="small"
                       value={override?.price ?? basePrice}
-                      onChange={(val) => onChange(branch.id, val ?? 0)}
+                      onChange={(val) => { if (val !== null && val !== undefined) onChange(branch.id, val); }}
                       onFocus={selectOnFocus}
                       style={{ width: 120 }}
                       min={0}

@@ -43,7 +43,7 @@ export function PriceCell({ variantId, branchId, price, saving, onSave }: Props)
         <InputNumber
           prefix="Bs"
           value={value}
-          onChange={(v) => setValue(v ?? 0)}
+          onChange={(v) => { if (v !== null && v !== undefined) setValue(v); }}
           onFocus={selectOnFocus}
           min={0}
           style={{ width: 110 }}

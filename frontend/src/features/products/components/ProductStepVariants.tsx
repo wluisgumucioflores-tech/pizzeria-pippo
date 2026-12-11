@@ -62,7 +62,7 @@ export function ProductStepVariants({
             <InputNumber
               prefix="Bs"
               value={simpleVariant.base_price}
-              onChange={(val) => onUpdateVariant(0, "base_price", val ?? 0)}
+              onChange={(val) => { if (val !== null && val !== undefined) onUpdateVariant(0, "base_price", val); }}
               onFocus={selectOnFocus}
               style={{ width: 160 }}
               min={0}
@@ -126,7 +126,7 @@ export function ProductStepVariants({
                       <InputNumber
                         prefix="Bs"
                         value={variant.base_price}
-                        onChange={(val) => onUpdateVariant(vi, "base_price", val ?? 0)}
+                        onChange={(val) => { if (val !== null && val !== undefined) onUpdateVariant(vi, "base_price", val); }}
                         onFocus={selectOnFocus}
                         style={{ width: "100%", marginTop: 4 }}
                         min={0}

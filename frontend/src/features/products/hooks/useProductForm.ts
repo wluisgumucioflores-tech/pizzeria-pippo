@@ -2,12 +2,15 @@
 
 import { useState, useEffect } from "react";
 import { Form, notification } from "antd";
+import { useTranslations } from "next-intl";
 import { mutate } from "swr";
 import { getToken } from "@/lib/auth";
 import { resizeImageToWebp } from "@/lib/resizeImage";
 import { ProductsService } from "../services/products.service";
 import { VariantTypesService } from "@/features/variant-types/services/variant-types.service";
 import { useProductVariants } from "./useProductVariants";
+import { confirmZeroPrices } from "../components/ConfirmZeroPrices";
+import type { ZeroPriceEntry } from "../components/ConfirmZeroPrices";
 import type { Product, Step1Data, VariantTypeOption, Branch, Variant } from "../types/product.types";
 
 const EMPTY_STEP1: Step1Data = { name: "", category_id: null, description: "", product_type: "made" };
@@ -21,6 +24,7 @@ export function useProductForm(onSuccess: () => void) {
   const [variantTypeOptions, setVariantTypeOptions] = useState<VariantTypeOption[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [formStep1] = Form.useForm();
+  const t = useTranslations("products.form");
 
   const productVariants = useProductVariants(variantTypeOptions);
 
@@ -49,6 +53,7 @@ export function useProductForm(onSuccess: () => void) {
 
     const data = await ProductsService.getVariantsWithDetails(record.id);
     const loadedVariants = data.map((v) => ({
+      id: v.id,
       name: v.name,
       base_price: v.base_price,
       branch_prices: v.branch_prices ?? [],
@@ -106,9 +111,36 @@ export function useProductForm(onSuccess: () => void) {
       return missing.length ? { ...v, branch_prices: [...v.branch_prices, ...missing] } : v;
     });
 
+  // Every active variant/branch pair that would be stored at Bs 0 — such a
+  // product is sold for free in the POS, so it needs an explicit confirmation.
+  const findZeroPrices = (variants: Variant[]): ZeroPriceEntry[] =>
+    variants
+      .filter((v) => v.is_active !== false)
+      .flatMap((v) =>
+        v.branch_prices
+          .filter((bp) => bp.price === 0)
+          .map((bp) => ({
+            variant: v.name,
+            branch: branches.find((b) => b.id === bp.branch_id)?.name ?? bp.branch_id,
+          })),
+      );
+
   const handleSave = async (editing: Product | null) => {
-    setSaving(true);
     const variantsWithPrices = fillMissingBranchPrices(productVariants.variants);
+
+    const zeroPrices = findZeroPrices(variantsWithPrices);
+    if (zeroPrices.length > 0) {
+      const confirmed = await confirmZeroPrices(zeroPrices, {
+        title: t("zeroPrice.title"),
+        intro: t("zeroPrice.intro"),
+        footer: t("zeroPrice.footer"),
+        okText: t("zeroPrice.ok"),
+        cancelText: t("zeroPrice.cancel"),
+      });
+      if (!confirmed) return;
+    }
+
+    setSaving(true);
     const payload = ProductsService.buildPayload(step1Data, imageUrl, variantsWithPrices);
     const result = editing
       ? await ProductsService.updateProduct(editing.id, payload)

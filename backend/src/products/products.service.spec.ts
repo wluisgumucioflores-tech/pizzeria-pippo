@@ -296,7 +296,61 @@ describe('ProductsService', () => {
 
       expect(prisma.productVariant.update).toHaveBeenCalledWith({
         where: { id: 'v1' },
-        data: { basePrice: 25, isActive: true },
+        data: { name: 'Chica', basePrice: 25, isActive: true },
+      });
+    });
+
+    it('renombra la variante en su lugar cuando el payload trae el id, sin crear una nueva', async () => {
+      prisma.productVariant.findMany.mockResolvedValue([{ id: 'v1', name: 'Personal' }]);
+
+      await service.update('p1', {
+        name: 'Muzzarella',
+        category: 'pizza',
+        variants: [{ id: 'v1', name: 'Unidad', base_price: 85, branch_prices: [], recipes: [] }],
+      } as never, admin);
+
+      expect(prisma.productVariant.update).toHaveBeenCalledWith({
+        where: { id: 'v1' },
+        data: { name: 'Unidad', basePrice: 85, isActive: true },
+      });
+      expect(prisma.productVariant.create).not.toHaveBeenCalled();
+      expect(prisma.productVariant.update).not.toHaveBeenCalledWith({
+        where: { id: 'v1' },
+        data: { isActive: false },
+      });
+    });
+
+    it('ignora un id que no pertenece al producto y cae al match por nombre', async () => {
+      prisma.productVariant.findMany.mockResolvedValue([{ id: 'v1', name: 'Chica' }]);
+
+      await service.update('p1', {
+        name: 'Muzzarella',
+        category: 'pizza',
+        variants: [{ id: 'de-otro-producto', name: 'Chica', base_price: 20, branch_prices: [], recipes: [] }],
+      } as never, admin);
+
+      expect(prisma.productVariant.update).toHaveBeenCalledWith({
+        where: { id: 'v1' },
+        data: { name: 'Chica', basePrice: 20, isActive: true },
+      });
+      expect(prisma.productVariant.create).not.toHaveBeenCalled();
+    });
+
+    it('no colapsa dos entradas del payload en la misma variante: la segunda se crea', async () => {
+      prisma.productVariant.findMany.mockResolvedValue([{ id: 'v1', name: 'Chica' }]);
+      prisma.productVariant.create.mockResolvedValue({ id: 'v-new' });
+
+      await service.update('p1', {
+        name: 'Muzzarella',
+        category: 'pizza',
+        variants: [
+          { id: 'v1', name: 'Chica', base_price: 20, branch_prices: [], recipes: [] },
+          { id: 'v1', name: 'Grande', base_price: 30, branch_prices: [], recipes: [] },
+        ],
+      } as never, admin);
+
+      expect(prisma.productVariant.create).toHaveBeenCalledWith({
+        data: { businessId: 'biz1', productId: 'p1', name: 'Grande', basePrice: 30 },
       });
     });
 

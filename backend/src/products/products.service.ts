@@ -369,32 +369,47 @@ export class ProductsService {
       where: { productId: id },
       select: { id: true, name: true },
     });
-    const existingMap = new Map(existingVariants.map((v) => [v.name, v.id]));
-    const incomingNames = new Set(dto.variants.map((v) => v.name));
+    const existingIds = new Set(existingVariants.map((v) => v.id));
+    const existingByName = new Map(existingVariants.map((v) => [v.name, v.id]));
+
+    // Variants are matched by id, so renaming one updates it in place and keeps
+    // its branch prices, stock, promotion rules and sales history. Entries with
+    // no id (added in the form) still fall back to the name, which is also what
+    // reactivates a variant the admin had removed earlier. An id already claimed
+    // by another entry is ignored so two entries can never collapse into one row.
+    const claimedIds = new Set<string>();
+    const resolved = dto.variants.map((variant) => {
+      const match = variant.id && existingIds.has(variant.id) ? variant.id : existingByName.get(variant.name);
+      if (!match || claimedIds.has(match)) {
+        return { variant, variantId: undefined };
+      }
+      claimedIds.add(match);
+      return { variant, variantId: match };
+    });
 
     // Soft-deactivate variants that were removed (can't delete if referenced by order_items)
     for (const existing of existingVariants) {
-      if (!incomingNames.has(existing.name)) {
+      if (!claimedIds.has(existing.id)) {
         await this.prisma.productVariant.update({ where: { id: existing.id }, data: { isActive: false } });
       }
     }
 
-    for (const variant of dto.variants) {
-      let variantId = existingMap.get(variant.name);
+    for (const { variant, variantId } of resolved) {
+      let targetId = variantId;
 
-      if (variantId) {
+      if (targetId) {
         await this.prisma.productVariant.update({
-          where: { id: variantId },
-          data: { basePrice: variant.base_price, isActive: true },
+          where: { id: targetId },
+          data: { name: variant.name, basePrice: variant.base_price, isActive: true },
         });
       } else {
         const created = await this.prisma.productVariant.create({
           data: { businessId, productId: id, name: variant.name, basePrice: variant.base_price },
         });
-        variantId = created.id;
+        targetId = created.id;
       }
 
-      await this.replaceVariantExtras(variantId, variant, productType);
+      await this.replaceVariantExtras(targetId, variant, productType);
     }
   }
 
