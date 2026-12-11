@@ -32,6 +32,19 @@ export class RequestTimeoutError extends Error {
   }
 }
 
+// Turns whatever nestFetch threw into something a cashier can act on. Every
+// POS write goes through this, so the wording stays identical no matter which
+// button failed — and no call site is left tempted to swallow the error.
+export function describeRequestError(err: unknown, nextStep = "Volvé a intentar."): string {
+  if (err instanceof RequestTimeoutError) {
+    return `El servidor no respondió a tiempo. ${nextStep}`;
+  }
+  if (err instanceof DOMException && err.name === "AbortError") {
+    return `La solicitud fue cancelada. ${nextStep}`;
+  }
+  return `Sin conexión con el servidor. Revisá el internet. ${nextStep}`;
+}
+
 export interface NestFetchOptions {
   /** Ceiling for the whole exchange, headers and body. */
   timeoutMs?: number;

@@ -21,6 +21,13 @@ export type SyncSnapshot = {
   oldestPendingAt: number | null;
 };
 
+export type DrainResult = {
+  /** Ya había un drain corriendo: este no hizo nada. */
+  busy: boolean;
+  attempted: number;
+  synced: number;
+};
+
 function notify(): void {
   for (const listener of listeners) listener();
 }
@@ -78,24 +85,33 @@ export const OfflineSyncService = {
     return false;
   },
 
-  async drain(): Promise<void> {
-    if (draining) return;
+  /**
+   * `force` ignora el backoff. Existe porque el cajero que toca "reintentar
+   * ahora" sabe algo que el cronograma no: que volvió la señal. Sin esto, el
+   * tap caía dentro de la ventana de backoff (hasta 2 min), la venta quedaba
+   * filtrada por isDueForRetry y el botón no hacía absolutamente nada.
+   */
+  async drain(options?: { force?: boolean }): Promise<DrainResult> {
+    if (draining) return { busy: true, attempted: 0, synced: 0 };
     draining = true;
     try {
       const sales = await OfflineSalesService.list();
       const now = Date.now();
       // Oldest first so ticket numbers reach the server roughly in order.
       const due = sales
-        .filter((s) => isDueForRetry(s, now))
+        .filter((s) => (options?.force ? s.status === "pending" : isDueForRetry(s, now)))
         .sort((a, b) => a.createdAt - b.createdAt);
 
+      let synced = 0;
       for (const sale of due) {
         const left = await this.syncOne(sale);
         notify();
         // One failure almost always means the connection is down — stop here
         // instead of hammering a dead link with the rest of the queue.
         if (!left) break;
+        synced++;
       }
+      return { busy: false, attempted: due.length, synced };
     } finally {
       draining = false;
       notify();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { message } from "antd";
 import {
   isBlockRunningLow,
   takeNumber,
@@ -24,6 +25,7 @@ const EMPTY: SyncSnapshot = { pending: 0, conflicts: 0, oldestPendingAt: null };
  */
 export function useOfflineSales(branchId: string | undefined, enabled: boolean) {
   const [snapshot, setSnapshot] = useState<SyncSnapshot>(EMPTY);
+  const [syncing, setSyncing] = useState(false);
   const blockRef = useRef<NumberBlock | null>(null);
 
   const refreshSnapshot = useCallback(async () => {
@@ -101,10 +103,38 @@ export function useOfflineSales(branchId: string | undefined, enabled: boolean) 
     return taken.number;
   }, [branchId, enabled, ensureBlock]);
 
+  /** Automático (al confirmar una venta offline): silencioso, respeta el backoff. */
   const syncNow = useCallback(async () => {
     await OfflineSyncService.drain();
     await refreshSnapshot();
   }, [refreshSnapshot]);
 
-  return { snapshot, takeTicketNumber, syncNow, refreshSnapshot };
+  /**
+   * Pedido por el cajero desde el badge. Fuerza el envío saltando el backoff y
+   * SIEMPRE dice qué pasó: antes el tap podía no hacer nada visible ni nada
+   * real, y la única lectura posible era "el botón está roto".
+   */
+  const retryNow = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const result = await OfflineSyncService.drain({ force: true });
+      await refreshSnapshot();
+
+      if (result.busy) {
+        message.info("Ya se está sincronizando. Esperá unos segundos.");
+      } else if (result.attempted === 0) {
+        message.info("No hay ventas pendientes de enviar.");
+      } else if (result.synced === 0) {
+        message.error("No se pudo enviar. Las ventas siguen guardadas en este dispositivo.", 4);
+      } else if (result.synced < result.attempted) {
+        message.warning(`Se enviaron ${result.synced} de ${result.attempted}. El resto sigue pendiente.`, 4);
+      } else {
+        message.success(result.synced === 1 ? "Venta sincronizada." : `${result.synced} ventas sincronizadas.`);
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }, [refreshSnapshot]);
+
+  return { snapshot, syncing, takeTicketNumber, syncNow, retryNow, refreshSnapshot };
 }

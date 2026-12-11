@@ -134,7 +134,8 @@ export default function PosPage() {
           <OfflineQueueBadge
             snapshot={offlineSales.snapshot}
             servingCached={servingCached}
-            onSyncNow={() => void offlineSales.syncNow()}
+            syncing={offlineSales.syncing}
+            onSyncNow={() => void offlineSales.retryNow()}
           />
         }
         printerSlot={

@@ -1,6 +1,6 @@
 "use client";
 
-import { Tag, Tooltip } from "antd";
+import { Spin, Tag, Tooltip } from "antd";
 import type { SyncSnapshot } from "../services/offline-sync.service";
 
 /** A queue stuck for longer than this turns the badge red. */
@@ -9,15 +9,17 @@ const STUCK_AFTER_MS = 60_000;
 interface Props {
   snapshot: SyncSnapshot;
   servingCached: boolean;
+  /** Reintento en curso — el tag muestra spinner y deja de aceptar taps. */
+  syncing: boolean;
   onSyncNow: () => void;
 }
 
 /**
  * Tells the cashier that sales are still only on this device. Deliberately
- * loud when the queue stops draining: until a sale syncs, losing the tablet
+ * loud when the queue stops draining: until a sale syncs, losing the device
  * means losing the sale.
  */
-export function OfflineQueueBadge({ snapshot, servingCached, onSyncNow }: Props) {
+export function OfflineQueueBadge({ snapshot, servingCached, syncing, onSyncNow }: Props) {
   const { pending, conflicts, oldestPendingAt } = snapshot;
 
   if (!pending && !conflicts && !servingCached) return null;
@@ -31,17 +33,17 @@ export function OfflineQueueBadge({ snapshot, servingCached, onSyncNow }: Props)
         <Tooltip
           title={
             stuck
-              ? "Estas ventas todavía no llegaron al servidor. No apagues ni cierres la tablet. Tocá para reintentar."
+              ? "Estas ventas todavía no llegaron al servidor. No apagues ni cierres este dispositivo. Tocá para reintentar."
               : "Sincronizando en segundo plano. Tocá para reintentar ahora."
           }
         >
           <Tag
             color={stuck ? "red" : "orange"}
-            onClick={onSyncNow}
-            style={{ margin: 0, cursor: "pointer" }}
-            className={stuck ? "animate-pulse" : undefined}
+            onClick={syncing ? undefined : onSyncNow}
+            style={{ margin: 0, cursor: syncing ? "default" : "pointer" }}
+            className={stuck && !syncing ? "animate-pulse" : undefined}
           >
-            {stuck ? "🔴" : "⏳"} {pending} sin sincronizar
+            {syncing ? <Spin size="small" /> : stuck ? "🔴" : "⏳"} {pending} sin sincronizar
           </Tag>
         </Tooltip>
       )}

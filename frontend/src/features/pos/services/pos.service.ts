@@ -1,6 +1,6 @@
 import { io, type Socket } from "socket.io-client";
 import { getToken as _getToken, getUserProfile, signOut } from "@/lib/auth";
-import { nestFetch, RequestTimeoutError } from "@/lib/nestFetch";
+import { nestFetch, describeRequestError, RequestTimeoutError } from "@/lib/nestFetch";
 import { API_ENDPOINTS } from "@/lib/api-endpoints";
 import { todayInBolivia } from "@/lib/timezone";
 import { BranchesService } from "@/features/branches/services/branches.service";
@@ -56,6 +56,31 @@ export function buildOrderPayload(input: OrderPayloadInput) {
   };
 }
 
+export type WriteResult = { ok: boolean; error?: string };
+
+// NINGUNA escritura del POS puede lanzar. Un timeout tiene que llegar al hook
+// como un resultado normal: si sale por throw, el `setLoading(false)` que
+// viene después del await nunca corre y el botón queda girando para siempre
+// — el cajero no tiene más salida que recargar el POS entero. Ese era el
+// "no me deja hacer nada" que reportaban las sucursales con mala señal.
+async function postResult(
+  path: string,
+  body?: unknown,
+  fallback = "No se pudo completar la operación",
+): Promise<WriteResult> {
+  try {
+    const res = await nestFetch(path, {
+      method: "POST",
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (res.ok) return { ok: true };
+    const data = await res.json().catch(() => ({}));
+    return { ok: false, error: data.error ?? fallback };
+  } catch (err) {
+    return { ok: false, error: describeRequestError(err) };
+  }
+}
+
 export const PosService = {
   async getToken(): Promise<string> {
     return _getToken();
@@ -105,16 +130,21 @@ export const PosService = {
     };
   },
 
-  // Returns [] instead of throwing: the day-orders panel is informational, and
-  // a failed load must not take down the sale screen rendered alongside it.
-  async getDayOrders(branchId: string): Promise<DayOrder[]> {
+  // Never throws: the day-orders panel is informational, and a failed load must
+  // not take down the sale screen rendered alongside it.
+  //
+  // null means "the request failed", which is NOT the same as an empty day —
+  // it used to return [] for both, so a refetch that timed out on a bad
+  // connection wiped the cashier's list of orders off the screen. Callers keep
+  // what they already had when this returns null.
+  async getDayOrders(branchId: string): Promise<DayOrder[] | null> {
     try {
       const res = await nestFetch(API_ENDPOINTS.orders.byBranch(branchId));
-      if (!res.ok) return [];
+      if (!res.ok) return null;
       const data = await res.json();
       return Array.isArray(data) ? data : [];
     } catch {
-      return [];
+      return null;
     }
   },
 
@@ -171,10 +201,10 @@ export const PosService = {
     orderId: string,
     discountedCart: DiscountedItem[],
     total: number
-  ): Promise<{ ok: boolean; error?: string }> {
-    const res = await nestFetch(API_ENDPOINTS.orders.addItems(orderId), {
-      method: "POST",
-      body: JSON.stringify({
+  ): Promise<WriteResult> {
+    return postResult(
+      API_ENDPOINTS.orders.addItems(orderId),
+      {
         total,
         items: discountedCart.map((i) => ({
           variant_id: i.variant_id,
@@ -183,15 +213,17 @@ export const PosService = {
           promo_id: i.promo_id ?? null,
           unit_price: i.price_edited ? i.unit_price : undefined,
         })),
-      }),
-    });
-    if (res.ok) return { ok: true };
-    const data = await res.json().catch(() => ({}));
-    return { ok: false, error: data.error ?? "Error al agregar items al pedido" };
+      },
+      "Error al agregar items al pedido",
+    );
   },
 
-  async markOrderReady(orderId: string): Promise<void> {
-    await nestFetch(API_ENDPOINTS.orders.ready(orderId), { method: "POST" });
+  async markOrderReady(orderId: string): Promise<WriteResult> {
+    return postResult(
+      API_ENDPOINTS.orders.ready(orderId),
+      undefined,
+      "No se pudo marcar el pedido como listo",
+    );
   },
 
   subscribeToKitchenStatus(
@@ -231,11 +263,8 @@ export const PosService = {
     subscription.socket.disconnect();
   },
 
-  async cancelOrder(orderId: string, reason: string): Promise<{ ok: boolean; error?: string }> {
-    const res = await nestFetch(API_ENDPOINTS.orders.cancel(orderId), { method: "POST", body: JSON.stringify({ reason }) });
-    if (res.ok) return { ok: true };
-    const data = await res.json().catch(() => ({}));
-    return { ok: false, error: data.error ?? "Error al anular la orden" };
+  async cancelOrder(orderId: string, reason: string): Promise<WriteResult> {
+    return postResult(API_ENDPOINTS.orders.cancel(orderId), { reason }, "Error al anular la orden");
   },
 
   // Fase 4 (docs/features/mesero-y-mejoras-pos/) — cobro diferido: cobra una
@@ -245,17 +274,15 @@ export const PosService = {
     paymentMethod: PaymentMethod,
     paymentProvider: string | null,
     payments: SplitPayment[] | null
-  ): Promise<{ ok: boolean; error?: string }> {
-    const res = await nestFetch(API_ENDPOINTS.orders.pay(orderId), {
-      method: "POST",
-      body: JSON.stringify({
+  ): Promise<WriteResult> {
+    return postResult(
+      API_ENDPOINTS.orders.pay(orderId),
+      {
         payment_method: payments ? "mixto" : paymentMethod,
         payment_provider: paymentProvider,
         payments: payments ?? null,
-      }),
-    });
-    if (res.ok) return { ok: true };
-    const data = await res.json().catch(() => ({}));
-    return { ok: false, error: data.error ?? "Error al cobrar la orden" };
+      },
+      "Error al cobrar la orden",
+    );
   },
 };

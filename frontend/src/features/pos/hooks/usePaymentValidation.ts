@@ -31,7 +31,15 @@ export function usePaymentValidation(branchId: string | undefined) {
     if (!branchId) return;
     cleanup();
 
-    const { requestId } = await PaymentValidationService.start(branchId, amount);
+    const started = await PaymentValidationService.start(branchId, amount);
+    // Sin señal no se puede abrir la validación. Antes esto lanzaba y el
+    // modal quedaba vacío, sin botones y sin explicación; ahora cae directo
+    // al camino manual, que es lo que el cajero necesita en ese momento.
+    if (!started) {
+      setState({ status: "timedOut", requestId: "" });
+      return;
+    }
+    const { requestId } = started;
     setState({ status: "waiting", requestId });
 
     subscriptionRef.current = PaymentValidationService.subscribeToMatch(branchId, (payload: PaymentMatchedPayload) => {
@@ -52,13 +60,14 @@ export function usePaymentValidation(branchId: string | undefined) {
 
   const rejectMatch = useCallback(() => {
     if (state.status !== "matched") return;
-    PaymentValidationService.reject(state.requestId, state.notificationId);
+    void PaymentValidationService.reject(state.requestId, state.notificationId);
     setState({ status: "waiting", requestId: state.requestId });
   }, [state]);
 
   const cancel = useCallback(() => {
-    if (state.status !== "idle") {
-      PaymentValidationService.cancel(state.requestId);
+    // requestId vacío = la validación nunca llegó a crearse en el backend.
+    if (state.status !== "idle" && state.requestId) {
+      void PaymentValidationService.cancel(state.requestId);
     }
     cleanup();
     setState({ status: "idle" });

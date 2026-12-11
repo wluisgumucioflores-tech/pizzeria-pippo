@@ -16,9 +16,14 @@ export function useMeseroOrders(branchId: string | undefined, waiterName: string
     if (!branchId) return;
     setLoading(true);
     const data = await PosService.getDayOrders(branchId);
-    setOrders(data);
+    // null = la petición falló: se conserva la lista que ya estaba en
+    // pantalla en vez de vaciarla (la tablet del mesero vive en la misma
+    // señal mala que el POS).
+    if (data !== null) {
+      setOrders(data);
+      setLoaded(true);
+    }
     setLoading(false);
-    setLoaded(true);
   }, [branchId]);
 
   useEffect(() => {

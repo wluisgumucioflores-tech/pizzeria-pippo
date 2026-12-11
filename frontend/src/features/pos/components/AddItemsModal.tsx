@@ -63,15 +63,20 @@ export function AddItemsModal({
   const handleSubmit = async () => {
     if (!order || cart.discountedCart.length === 0) return;
     setSubmitting(true);
-    const result = await PosService.addItemsToOrder(order.id, cart.discountedCart, cart.total);
-    setSubmitting(false);
-    if (!result.ok) {
-      message.error(result.error ?? ta("error"));
-      return;
+    try {
+      const result = await PosService.addItemsToOrder(order.id, cart.discountedCart, cart.total);
+      if (!result.ok) {
+        message.error(result.error ?? ta("error"));
+        return;
+      }
+      const reopened = order.kitchen_status === "ready";
+      cart.clearCart();
+      onSubmitted(order.id, reopened);
+    } finally {
+      // Sin esto, un timeout dejaba el botón "Confirmar" girando para siempre
+      // y el modal no se podía usar más hasta recargar el POS.
+      setSubmitting(false);
     }
-    const reopened = order.kitchen_status === "ready";
-    cart.clearCart();
-    onSubmitted(order.id, reopened);
   };
 
   if (!order) return null;

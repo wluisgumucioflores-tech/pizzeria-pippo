@@ -73,7 +73,7 @@ export function usePosPageActions({
 
   const handleValidatePayment = () => {
     setValidationModalOpen(true);
-    paymentValidation.start(cart.total);
+    void paymentValidation.start(cart.total);
   };
 
   const handleValidationConfirm = () => {

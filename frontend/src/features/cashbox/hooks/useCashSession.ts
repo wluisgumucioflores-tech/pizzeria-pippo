@@ -24,8 +24,17 @@ export function useCashSession(branchId: string | undefined, enabled: boolean, o
       return;
     }
     setLoading(true);
-    setSession(await CashboxService.getCurrentSession(branchId));
-    setLoading(false);
+    try {
+      const result = await CashboxService.getCurrentSession(branchId);
+      // Si la consulta falló NO se pisa la sesión con null: eso mostraba
+      // "abrir caja" con la caja ya abierta. Se mantiene lo último conocido.
+      if (!result.failed) setSession(result.session);
+    } finally {
+      // Sin este finally, un timeout dejaba loading en true para siempre y
+      // CashboxHeaderSlot escondía el botón de caja — el cajero se quedaba
+      // sin poder abrir ni cerrar caja hasta recargar el POS.
+      setLoading(false);
+    }
   }, [branchId, enabled]);
 
   useEffect(() => {
@@ -36,44 +45,53 @@ export function useCashSession(branchId: string | undefined, enabled: boolean, o
     if (!branchId) return;
     setSaving(true);
     setError(null);
-    const result = await CashboxService.openSession(branchId, openingAmount);
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.error ?? "No se pudo abrir la caja");
-      return;
+    try {
+      const result = await CashboxService.openSession(branchId, openingAmount);
+      if (!result.ok) {
+        setError(result.error ?? "No se pudo abrir la caja");
+        return;
+      }
+      setSession(result.session ?? null);
+      setOpenModalOpen(false);
+      onChanged?.();
+    } finally {
+      setSaving(false);
     }
-    setSession(result.session ?? null);
-    setOpenModalOpen(false);
-    onChanged?.();
   };
 
   const addExpense = async (amount: number, category: CashExpenseCategory, note: string) => {
     if (!session) return;
     setSaving(true);
     setError(null);
-    const result = await CashboxService.addExpense(session.id, amount, category, note.trim() || undefined);
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.error ?? "No se pudo registrar el gasto");
-      return;
+    try {
+      const result = await CashboxService.addExpense(session.id, amount, category, note.trim() || undefined);
+      if (!result.ok) {
+        setError(result.error ?? "No se pudo registrar el gasto");
+        return;
+      }
+      setSession(result.session ?? null);
+      setExpenseModalOpen(false);
+    } finally {
+      setSaving(false);
     }
-    setSession(result.session ?? null);
-    setExpenseModalOpen(false);
   };
 
   const closeSession = async (countedAmount: number) => {
     if (!session) return;
     setSaving(true);
     setError(null);
-    const result = await CashboxService.closeSession(session.id, countedAmount);
-    setSaving(false);
-    if (!result.ok) {
-      setError(result.error ?? "No se pudo cerrar la caja");
-      return;
+    try {
+      const result = await CashboxService.closeSession(session.id, countedAmount);
+      if (!result.ok) {
+        setError(result.error ?? "No se pudo cerrar la caja");
+        return;
+      }
+      setSession(null);
+      setCloseModalOpen(false);
+      onChanged?.();
+    } finally {
+      setSaving(false);
     }
-    setSession(null);
-    setCloseModalOpen(false);
-    onChanged?.();
   };
 
   const dismissError = () => setError(null);
